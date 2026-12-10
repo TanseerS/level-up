@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import { Stage } from './scene/Stage'
 
 type Theme = 'dark' | 'light'
 
@@ -36,7 +37,7 @@ function App() {
 
       <main className="layout">
         <section className="stage" aria-label="Hero">
-          <div className="stage-placeholder">3D hero arrives in step 2</div>
+          <Stage />
         </section>
 
         <aside className="panel">
@@ -48,6 +49,13 @@ function App() {
             </div>
             <p className="muted">0 / 100 XP</p>
           </div>
+          <p className="credit">
+            Hero model: Seed-san by VirtualCast, Inc. (
+            <a href="https://vrm.dev/licenses/1.0/" target="_blank" rel="noreferrer">
+              VRM Public License 1.0
+            </a>
+            )
+          </p>
         </aside>
       </main>
     </div>

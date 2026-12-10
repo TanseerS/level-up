@@ -1,0 +1,73 @@
+import { Suspense } from 'react'
+import { Canvas } from '@react-three/fiber'
+import { ContactShadows, OrbitControls, Sparkles, useProgress } from '@react-three/drei'
+import { Hero } from './Hero'
+
+function Platform() {
+  return (
+    <group>
+      {/* Stone dais */}
+      <mesh position={[0, -0.08, 0]} receiveShadow>
+        <cylinderGeometry args={[1.1, 1.25, 0.16, 48]} />
+        <meshStandardMaterial color="#4a4752" roughness={0.9} />
+      </mesh>
+      {/* Glowing rune ring */}
+      <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.9, 0.95, 64]} />
+        <meshBasicMaterial color="#e0b04f" transparent opacity={0.6} />
+      </mesh>
+      {/* Ground */}
+      <mesh position={[0, -0.16, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <circleGeometry args={[12, 64]} />
+        <meshStandardMaterial color="#1a1b22" roughness={1} />
+      </mesh>
+    </group>
+  )
+}
+
+/** DOM overlay (outside the canvas) shown while the hero model downloads. */
+function LoadingOverlay() {
+  const { active, progress } = useProgress()
+  if (!active) return null
+  return <div className="stage-loading">Summoning hero… {Math.round(progress)}%</div>
+}
+
+export function Stage() {
+  return (
+    <>
+      <LoadingOverlay />
+      <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 1.0, 3.6], fov: 35 }} gl={{ antialias: true }}>
+        <color attach="background" args={['#0e0f14']} />
+        <fog attach="fog" args={['#0e0f14', 6, 14]} />
+
+        <hemisphereLight args={['#b9c4ff', '#2a2230', 0.6]} />
+        <directionalLight
+          position={[2, 4, 3]}
+          intensity={2.2}
+          color="#ffe2b0"
+          castShadow
+          shadow-mapSize={[1024, 1024]}
+        />
+        <directionalLight position={[-3, 2, -2]} intensity={1.4} color="#7c5cff" />
+        <pointLight position={[0, 0.3, 1]} intensity={0.6} color="#e0b04f" distance={3} />
+
+        <Suspense fallback={null}>
+          <Hero posture={0} />
+        </Suspense>
+
+        <Platform />
+        <ContactShadows position={[0, 0.001, 0]} opacity={0.6} scale={3} blur={2.5} far={2} />
+        <Sparkles count={40} scale={[4, 3, 4]} position={[0, 1.4, 0]} size={2} speed={0.3} color="#e0b04f" />
+
+        <OrbitControls
+          target={[0, 0.7, 0]}
+          enablePan={false}
+          minDistance={1.8}
+          maxDistance={5}
+          minPolarAngle={Math.PI / 4}
+          maxPolarAngle={Math.PI / 2.05}
+        />
+      </Canvas>
+    </>
+  )
+}

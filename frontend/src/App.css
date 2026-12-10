@@ -48,12 +48,38 @@
   background: radial-gradient(ellipse at center, var(--surface-2), var(--bg) 70%);
 }
 
-.stage-placeholder {
+.stage canvas {
+  touch-action: none;
+}
+
+.stage-loading {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
+  pointer-events: none;
+  z-index: 1;
+  color: #e0b04f;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.credit {
+  margin-top: auto;
+  padding-top: 16px;
+  font-size: 11px;
   color: var(--muted);
+}
+
+.credit a {
+  color: inherit;
 }
 
 .panel {

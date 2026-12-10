@@ -42,7 +42,7 @@ npm run dev
 ## Roadmap
 
 1. [x] Scaffold
-2. [ ] 3D stage + VRM hero
+2. [x] 3D stage + VRM hero
 3. [ ] XP / level engine
 4. [ ] Body growth from stats
 5. [ ] Achievement log + timeline
@@ -50,3 +50,7 @@ npm run dev
 7. [ ] Gear system
 8. [ ] Level-up effects
 9. [ ] Public profile polish
+
+## Credits
+
+- Hero placeholder model: **Seed-san** by VirtualCast, Inc., licensed under the [VRM Public License 1.0](https://vrm.dev/licenses/1.0/). The robot arm and backpack are hidden at runtime to fit the fantasy setting.

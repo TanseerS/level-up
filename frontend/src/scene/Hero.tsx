@@ -1,0 +1,124 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, useLoader } from '@react-three/fiber'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm'
+import * as THREE from 'three'
+
+const MODEL_URL = '/models/hero.vrm'
+
+/** Parts of the sample model that don't fit a fantasy squire. */
+const HIDDEN_NODE_NAMES = new Set(['robo_arm'])
+const HIDDEN_MATERIAL_PREFIXES = ['backpack_', 'anim_logo', 'armgear_', 'robo_', 'glass', 'green_emit']
+
+function shouldHide(obj: THREE.Object3D): boolean {
+  if (HIDDEN_NODE_NAMES.has(obj.name)) return true
+  if (obj instanceof THREE.Mesh) {
+    const materials = Array.isArray(obj.material) ? obj.material : [obj.material]
+    return materials.some((m) => HIDDEN_MATERIAL_PREFIXES.some((p) => m.name.startsWith(p)))
+  }
+  return false
+}
+
+/**
+ * Pose for the "weak squire": arms hanging, shoulders slumped, head a bit low.
+ * `posture` (0 → weak, 1 → heroic) will be driven by stats in a later step.
+ */
+function applyIdlePose(vrm: VRM, t: number, posture: number) {
+  const h = vrm.humanoid
+  const bone = (name: Parameters<typeof h.getNormalizedBoneNode>[0]) => h.getNormalizedBoneNode(name)
+
+  const breath = Math.sin(t * 1.6)
+  const sway = Math.sin(t * 0.7)
+  const slouch = 1 - posture
+
+  // Arms down from T-pose, slightly forward, gently swinging with breath.
+  const armDown = 1.25 - posture * 0.1
+  const leftUpper = bone('leftUpperArm')
+  const rightUpper = bone('rightUpperArm')
+  if (leftUpper) {
+    leftUpper.rotation.z = -armDown + breath * 0.02
+    leftUpper.rotation.x = 0.05 * slouch
+  }
+  if (rightUpper) {
+    rightUpper.rotation.z = armDown - breath * 0.02
+    rightUpper.rotation.x = 0.05 * slouch
+  }
+  const leftLower = bone('leftLowerArm')
+  const rightLower = bone('rightLowerArm')
+  if (leftLower) leftLower.rotation.y = 0.15
+  if (rightLower) rightLower.rotation.y = -0.15
+
+  // Spine: slouched forward when weak, upright and chest-out when heroic.
+  const spine = bone('spine')
+  const chest = bone('chest')
+  const neck = bone('neck')
+  const head = bone('head')
+  if (spine) spine.rotation.x = 0.12 * slouch - 0.03 * posture
+  if (chest) chest.rotation.x = 0.06 * slouch + breath * 0.015
+  if (neck) neck.rotation.x = 0.1 * slouch
+  if (head) {
+    head.rotation.x = 0.08 * slouch + breath * 0.01
+    head.rotation.y = sway * 0.08
+  }
+
+  // Shoulders drop when weak.
+  const ls = bone('leftShoulder')
+  const rs = bone('rightShoulder')
+  if (ls) ls.rotation.z = -0.08 * slouch
+  if (rs) rs.rotation.z = 0.08 * slouch
+
+  // Subtle weight shift.
+  const hips = bone('hips')
+  if (hips) hips.rotation.y = sway * 0.04
+}
+
+type HeroProps = {
+  posture?: number
+}
+
+export function Hero({ posture = 0 }: HeroProps) {
+  const gltf = useLoader(GLTFLoader, MODEL_URL, (loader) => {
+    loader.register((parser) => new VRMLoaderPlugin(parser))
+  })
+
+  const vrm = useMemo(() => {
+    const v = gltf.userData.vrm as VRM
+    VRMUtils.removeUnnecessaryVertices(v.scene)
+    VRMUtils.combineSkeletons(v.scene)
+    v.scene.traverse((obj) => {
+      obj.frustumCulled = false
+      if (shouldHide(obj)) obj.visible = false
+      if (obj instanceof THREE.Mesh) obj.castShadow = true
+    })
+    return v
+  }, [gltf])
+
+  useEffect(() => () => VRMUtils.deepDispose(vrm.scene), [vrm])
+
+  const nextBlink = useRef(2)
+  const blinkStart = useRef(-1)
+
+  useFrame((state, delta) => {
+    const t = state.clock.elapsedTime
+    applyIdlePose(vrm, t, posture)
+
+    // Random blinking.
+    const em = vrm.expressionManager
+    if (em) {
+      if (blinkStart.current < 0 && t > nextBlink.current) blinkStart.current = t
+      if (blinkStart.current >= 0) {
+        const p = (t - blinkStart.current) / 0.15
+        em.setValue('blink', p < 1 ? Math.sin(p * Math.PI) : 0)
+        if (p >= 1) {
+          blinkStart.current = -1
+          nextBlink.current = t + 2 + Math.random() * 3
+        }
+      }
+      em.setValue('sad', 0.25 * (1 - posture))
+    }
+
+    vrm.update(delta)
+  })
+
+  return <primitive object={vrm.scene} />
+}
