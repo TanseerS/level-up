@@ -1,7 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './App.css'
 import { Stage } from './scene/Stage'
-import { computeProfile, type HeroGrowth } from '@shared/game/engine'
+import type { HeroGrowth } from '@shared/game/engine'
+import { HERO_NAME } from './config'
+import { localBackend } from './data/localBackend'
+import type { Achievement, AchievementInput } from './data/types'
+import { useGame } from './game/useGame'
+import { HeroCard } from './ui/HeroCard'
+import { LogAchievementForm } from './ui/LogAchievementForm'
+import { Modal } from './ui/Modal'
+import { StatList } from './ui/StatList'
+import { Timeline } from './ui/Timeline'
 
 type Theme = 'dark' | 'light'
 
@@ -30,13 +39,49 @@ function devGrowthOverride(): HeroGrowth | null {
 
 function App() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
-  const profile = computeProfile([])
-  const growth = devGrowthOverride() ?? profile.growth
+  const [logOpen, setLogOpen] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+
+  const backend = localBackend
+  const canEdit = true
+  const game = useGame(backend, canEdit)
+  const growth = devGrowthOverride() ?? game.profile.growth
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('theme', theme)
   }, [theme])
+
+  useEffect(() => {
+    if (!toast) return
+    const id = setTimeout(() => setToast(null), 3500)
+    return () => clearTimeout(id)
+  }, [toast])
+
+  const closeLog = useCallback(() => setLogOpen(false), [])
+
+  async function handleLog(input: AchievementInput) {
+    const { achievement } = await game.log(input)
+    setLogOpen(false)
+    setToast(`+${achievement.xp} XP: ${achievement.title}`)
+  }
+
+  async function handleToggleVisibility(a: Achievement) {
+    try {
+      await game.setVisibility(a.id, a.visibility === 'SECRET' ? 'PUBLIC' : 'SECRET')
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : 'Could not update visibility.')
+    }
+  }
+
+  async function handleDelete(a: Achievement) {
+    if (!confirm(`Delete “${a.title}”? Its XP will be removed.`)) return
+    try {
+      await game.remove(a.id)
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : 'Could not delete.')
+    }
+  }
 
   return (
     <div className="app">
@@ -45,30 +90,47 @@ function App() {
           <span className="brand-mark">⚔</span>
           <span>Level Up</span>
         </div>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Toggle theme"
-          onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        >
-          {theme === 'dark' ? '☀' : '☾'}
-        </button>
+        <div className="topbar-actions">
+          {backend.mode === 'local' && <span className="chip" title="Data is saved in this browser only">Local mode</span>}
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Toggle theme"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          >
+            {theme === 'dark' ? '☀' : '☾'}
+          </button>
+        </div>
       </header>
 
       <main className="layout">
         <section className="stage" aria-label="Hero">
           <Stage growth={growth} />
+          {canEdit && (
+            <button type="button" className="btn primary log-btn" onClick={() => setLogOpen(true)}>
+              ＋ Log achievement
+            </button>
+          )}
         </section>
 
         <aside className="panel">
-          <div className="hero-card">
-            <p className="hero-title">Wandering Squire</p>
-            <h1 className="hero-level">Level 1</h1>
-            <div className="xp-bar" role="progressbar" aria-valuenow={0} aria-valuemin={0} aria-valuemax={100}>
-              <div className="xp-fill" style={{ width: '0%' }} />
-            </div>
-            <p className="muted">0 / 100 XP</p>
-          </div>
+          <HeroCard profile={game.profile} name={HERO_NAME} />
+          <StatList profile={game.profile} />
+          {game.error && (
+            <p className="error card">
+              {game.error}{' '}
+              <button type="button" className="link-btn" onClick={() => void game.reload()}>
+                Retry
+              </button>
+            </p>
+          )}
+          <Timeline
+            achievements={game.achievements}
+            canEdit={canEdit}
+            loading={game.loading}
+            onToggleVisibility={(a) => void handleToggleVisibility(a)}
+            onDelete={(a) => void handleDelete(a)}
+          />
           <p className="credit">
             Hero model: Seed-san by VirtualCast, Inc. (
             <a href="https://vrm.dev/licenses/1.0/" target="_blank" rel="noreferrer">
@@ -78,6 +140,18 @@ function App() {
           </p>
         </aside>
       </main>
+
+      {logOpen && (
+        <Modal title="Log an achievement" onClose={closeLog}>
+          <LogAchievementForm onSubmit={handleLog} onCancel={closeLog} />
+        </Modal>
+      )}
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
     </div>
   )
 }

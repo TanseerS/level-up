@@ -62,7 +62,7 @@ npm test     # game engine unit tests
 2. [x] 3D stage + VRM hero
 3. [x] XP / level engine
 4. [x] Body growth from stats
-5. [ ] Achievement log + timeline
+5. [x] Achievement log + timeline
 6. [ ] Amplify backend (Auth, Data, Lambda)
 7. [ ] Gear system
 8. [ ] Level-up effects
