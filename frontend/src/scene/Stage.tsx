@@ -3,6 +3,7 @@ import { Canvas, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { ContactShadows, OrbitControls, Sparkles, useProgress } from '@react-three/drei'
+import { Burst, type BurstEvent } from './Burst'
 import { Hero } from './Hero'
 import type { HeroGrowth } from '@shared/game/engine'
 import type { GearId } from '@shared/game/gear'
@@ -53,7 +54,14 @@ function LoadingOverlay() {
   return <div className="stage-loading">Summoning hero… {Math.round(progress)}%</div>
 }
 
-export function Stage({ growth, gear }: { growth: HeroGrowth; gear: readonly GearId[] }) {
+type StageProps = {
+  growth: HeroGrowth
+  gear: readonly GearId[]
+  /** Latest celebration; `big` adds the victory pose and light pillar. */
+  celebration: BurstEvent | null
+}
+
+export function Stage({ growth, gear, celebration }: StageProps) {
   return (
     <>
       <LoadingOverlay />
@@ -74,9 +82,10 @@ export function Stage({ growth, gear }: { growth: HeroGrowth; gear: readonly Gea
         <pointLight position={[0, 0.3, 1]} intensity={0.6} color="#e0b04f" distance={3} />
 
         <Suspense fallback={null}>
-          <Hero growth={growth} gear={gear} />
+          <Hero growth={growth} gear={gear} cheer={celebration?.big ? celebration.id : 0} />
         </Suspense>
 
+        <Burst event={celebration} />
         <Platform />
         <ContactShadows position={[0, 0.001, 0]} opacity={0.6} scale={3} blur={2.5} far={2} />
         <Sparkles count={40} scale={[4, 3, 4]} position={[0, 1.4, 0]} size={2} speed={0.3} color="#e0b04f" />

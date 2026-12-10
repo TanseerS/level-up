@@ -101,20 +101,20 @@ function kiteShield(face: THREE.Material, trim: THREE.Material, withRune: boolea
 function breastplate(material: THREE.Material, trim: THREE.Material) {
   const g = new THREE.Group()
   const profile = [
-    new THREE.Vector2(0.118, -0.12),
-    new THREE.Vector2(0.128, -0.06),
-    new THREE.Vector2(0.142, 0.02),
-    new THREE.Vector2(0.146, 0.07),
-    new THREE.Vector2(0.136, 0.11),
-    new THREE.Vector2(0.11, 0.135),
+    new THREE.Vector2(0.136, -0.12),
+    new THREE.Vector2(0.14, -0.06),
+    new THREE.Vector2(0.152, 0.02),
+    new THREE.Vector2(0.155, 0.07),
+    new THREE.Vector2(0.144, 0.11),
+    new THREE.Vector2(0.116, 0.135),
   ]
   const body = mesh(new THREE.LatheGeometry(profile, 24), material, [0, 1.11, 0.014])
-  body.scale.set(1, 1, 0.8)
+  body.scale.set(1, 1, 0.86)
   ;(body.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide
-  const waist = mesh(new THREE.TorusGeometry(0.119, 0.012, 6, 24), trim, [0, 0.99, 0.014])
+  const waist = mesh(new THREE.TorusGeometry(0.137, 0.012, 6, 24), trim, [0, 0.99, 0.014])
   waist.rotation.x = Math.PI / 2
-  waist.scale.set(1, 0.8, 1)
-  const ridge = mesh(new THREE.BoxGeometry(0.016, 0.2, 0.016), trim, [0, 1.12, 0.128])
+  waist.scale.set(1, 0.86, 1)
+  const ridge = mesh(new THREE.BoxGeometry(0.016, 0.2, 0.016), trim, [0, 1.12, 0.143])
   ridge.rotation.x = -0.12
   g.add(body, waist, ridge)
   return g
@@ -122,7 +122,7 @@ function breastplate(material: THREE.Material, trim: THREE.Material) {
 
 function leatherVest() {
   const g = breastplate(mat.leather, mat.darkLeather)
-  for (const y of [1.05, 1.1, 1.15]) g.add(mesh(new THREE.BoxGeometry(0.05, 0.012, 0.01), mat.darkIron, [0, y, 0.124]))
+  for (const y of [1.05, 1.1, 1.15]) g.add(mesh(new THREE.BoxGeometry(0.05, 0.012, 0.01), mat.darkIron, [0, y, 0.14]))
   return g
 }
 

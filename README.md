@@ -102,7 +102,7 @@ npm run sandbox   # deploys a personal sandbox and writes frontend/public/amplif
 5. [x] Achievement log + timeline
 6. [x] Amplify backend (Auth, Data, Lambda)
 7. [x] Gear system
-8. [ ] Level-up effects
+8. [x] Level-up effects
 9. [ ] Public profile polish
 
 ## Credits

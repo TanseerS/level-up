@@ -121,12 +121,45 @@ function applyGrowth(vrm: VRM, g: HeroGrowth) {
   }
 }
 
+const CHEER_SECONDS = 2.6
+
+/** 0 → 1 → 0 envelope for the victory pose. */
+function cheerAmount(t: number): number {
+  if (t < 0 || t > CHEER_SECONDS) return 0
+  const up = Math.min(1, t / 0.3)
+  const down = Math.min(1, (CHEER_SECONDS - t) / 0.5)
+  return Math.min(up, down)
+}
+
+/** Victory pose: both arms raised in a V, chest up, little hops. Blended over the idle pose. */
+function applyCheer(vrm: VRM, c: number, t: number) {
+  if (c <= 0) return
+  const bone = (name: Parameters<typeof vrm.humanoid.getNormalizedBoneNode>[0]) => vrm.humanoid.getNormalizedBoneNode(name)
+  const blend = (node: THREE.Object3D | null, axis: 'x' | 'y' | 'z', target: number) => {
+    if (node) node.rotation[axis] = lerp(node.rotation[axis], target, c)
+  }
+  blend(bone('leftUpperArm'), 'z', 0.95)
+  blend(bone('rightUpperArm'), 'z', -0.95)
+  blend(bone('leftUpperArm'), 'x', 0)
+  blend(bone('rightUpperArm'), 'x', 0)
+  blend(bone('leftLowerArm'), 'z', 0.35)
+  blend(bone('rightLowerArm'), 'z', -0.35)
+  blend(bone('spine'), 'x', -0.08)
+  blend(bone('chest'), 'x', -0.06)
+  blend(bone('neck'), 'x', -0.05)
+  blend(bone('head'), 'x', -0.12)
+  const hips = bone('hips')
+  if (hips) hips.position.y = hips.userData.restY + Math.abs(Math.sin(t * 7)) * 0.05 * c
+}
+
 type HeroProps = {
   growth: HeroGrowth
   gear: readonly GearId[]
+  /** Changes to a new value to trigger the victory pose. */
+  cheer: number
 }
 
-export function Hero({ growth, gear }: HeroProps) {
+export function Hero({ growth, gear, cheer }: HeroProps) {
   const gltf = useLoader(GLTFLoader, MODEL_URL, (loader) => {
     loader.register((parser) => new VRMLoaderPlugin(parser))
   })
@@ -140,6 +173,8 @@ export function Hero({ growth, gear }: HeroProps) {
       if (shouldHide(obj)) obj.visible = false
       if (obj instanceof THREE.Mesh) obj.castShadow = true
     })
+    const hips = v.humanoid.getNormalizedBoneNode('hips')
+    if (hips) hips.userData.restY = hips.position.y
     // Gear is attached while the model is still in its rest pose.
     return { vrm: v, rig: buildGearRig(v) }
   }, [gltf])
@@ -151,6 +186,11 @@ export function Hero({ growth, gear }: HeroProps) {
   // Displayed growth eases toward the target so changes animate.
   const shown = useRef<HeroGrowth>({ ...growth })
   const nextBlink = useRef(2)
+  const cheerStart = useRef<number | null>(-100)
+
+  useEffect(() => {
+    if (cheer > 0) cheerStart.current = null // start on next frame
+  }, [cheer])
   const blinkStart = useRef(-1)
 
   useFrame((state, delta) => {
@@ -164,6 +204,9 @@ export function Hero({ growth, gear }: HeroProps) {
 
     applyGrowth(vrm, g)
     applyIdlePose(vrm, t, posture)
+    if (cheerStart.current === null) cheerStart.current = t
+    const c = cheerAmount(t - cheerStart.current)
+    applyCheer(vrm, c, t)
 
     // Random blinking.
     const em = vrm.expressionManager
@@ -177,7 +220,8 @@ export function Hero({ growth, gear }: HeroProps) {
           nextBlink.current = t + 2 + Math.random() * 3
         }
       }
-      em.setValue('sad', 0.25 * (1 - posture))
+      em.setValue('sad', 0.25 * (1 - posture) * (1 - c))
+      em.setValue('happy', c)
     }
 
     rig.update(t)

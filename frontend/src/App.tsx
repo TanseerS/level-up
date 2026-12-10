@@ -6,9 +6,12 @@ import { equippedGear, GEAR_IDS, unlockedGear, type GearId } from '@shared/game/
 import { HERO_NAME } from './config'
 import { useBackend } from './data/useBackend'
 import type { Achievement, AchievementInput } from './data/types'
-import { useGame } from './game/useGame'
+import { isMuted, playLevelUp, playXp, setMuted } from './game/sound'
+import { useGame, type LogResult } from './game/useGame'
+import type { BurstEvent } from './scene/Burst'
 import { Equipment } from './ui/Equipment'
 import { HeroCard } from './ui/HeroCard'
+import { LevelUpBanner } from './ui/LevelUpBanner'
 import { LoginForm } from './ui/LoginForm'
 import { LogAchievementForm } from './ui/LogAchievementForm'
 import { Modal } from './ui/Modal'
@@ -54,6 +57,9 @@ function App() {
   const [logOpen, setLogOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [celebration, setCelebration] = useState<BurstEvent | null>(null)
+  const [banner, setBanner] = useState<LogResult | null>(null)
+  const [muted, setMutedState] = useState(isMuted)
 
   const session = useBackend()
   const { backend, canEdit } = session
@@ -75,11 +81,17 @@ function App() {
 
   const closeLog = useCallback(() => setLogOpen(false), [])
   const closeLogin = useCallback(() => setLoginOpen(false), [])
+  const closeBanner = useCallback(() => setBanner(null), [])
 
   async function handleLog(input: AchievementInput) {
-    const { achievement } = await game.log(input)
+    const result = await game.log(input)
     setLogOpen(false)
-    setToast(`+${achievement.xp} XP: ${achievement.title}`)
+    const big = result.diff.levelUp !== null || result.gear.length > 0
+    setCelebration({ id: Date.now(), big })
+    if (big || result.diff.statUps.length > 0) setBanner(result)
+    if (big) playLevelUp()
+    else playXp()
+    setToast(`+${result.achievement.xp} XP: ${result.achievement.title}`)
   }
 
   async function handleToggleVisibility(a: Achievement) {
@@ -125,6 +137,18 @@ function App() {
           <button
             type="button"
             className="icon-btn"
+            aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
+            title={muted ? 'Unmute sounds' : 'Mute sounds'}
+            onClick={() => {
+              setMuted(!muted)
+              setMutedState(!muted)
+            }}
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
             aria-label="Toggle theme"
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           >
@@ -135,7 +159,8 @@ function App() {
 
       <main className="layout">
         <section className="stage" aria-label="Hero">
-          <Stage growth={growth} gear={equipped} />
+          <Stage growth={growth} gear={equipped} celebration={celebration} />
+          {banner && <LevelUpBanner result={banner} onDone={closeBanner} />}
           {canEdit && (
             <button type="button" className="btn primary log-btn" onClick={() => setLogOpen(true)}>
               ＋ Log achievement

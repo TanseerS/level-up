@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { computeProfile, diffProfiles, type ProfileDiff } from '@shared/game/engine'
+import { newGear, type GearId } from '@shared/game/gear'
 import { sortNewestFirst, type Achievement, type AchievementInput, type GameBackend } from '../data/types'
 
-export type LogResult = { achievement: Achievement; diff: ProfileDiff }
+export type LogResult = { achievement: Achievement; diff: ProfileDiff; gear: GearId[] }
 
 /** Loads achievements from the backend and derives the hero profile from them. */
 export function useGame(backend: GameBackend | null, isOwner: boolean) {
@@ -35,7 +36,8 @@ export function useGame(backend: GameBackend | null, isOwner: boolean) {
       const achievement = await backend.log(input)
       const next = sortNewestFirst([...achievements, achievement])
       setAchievements(next)
-      return { achievement, diff: diffProfiles(profile, computeProfile(next)) }
+      const after = computeProfile(next)
+      return { achievement, diff: diffProfiles(profile, after), gear: newGear(profile, after) }
     },
     [backend, achievements, profile],
   )

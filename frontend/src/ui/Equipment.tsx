@@ -21,7 +21,10 @@ export function Equipment({ unlocked, equipped }: { unlocked: readonly GearId[];
               <span className="gear-icon" aria-hidden>
                 {has ? item.icon : '🔒'}
               </span>
-              <span className="gear-name">{has ? item.name : item.unlock}</span>
+              <span className="gear-text">
+                <span className="gear-name">{item.name}</span>
+                {!has && <span className="gear-hint">{item.unlock}</span>}
+              </span>
             </li>
           )
         })}

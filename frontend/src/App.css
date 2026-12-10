@@ -617,8 +617,98 @@
   font-size: 13px;
 }
 
-.gear-name {
+.gear-text {
+  display: grid;
+  min-width: 0;
+}
+
+.gear-name,
+.gear-hint {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.gear-hint {
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+/* ---------- Level up banner ---------- */
+.levelup {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 28px;
+  border: 1px solid rgba(224, 176, 79, 0.6);
+  border-radius: 16px;
+  background: radial-gradient(ellipse at center, rgba(40, 30, 10, 0.9), rgba(14, 15, 20, 0.85));
+  color: #f5e6c4;
+  cursor: pointer;
+  font: inherit;
+  text-align: center;
+  box-shadow: 0 0 60px rgba(224, 176, 79, 0.35);
+  animation: levelup-in 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.levelup-heading {
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff3c4, #e0b04f 60%, #a8741d);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 8px rgba(224, 176, 79, 0.5));
+}
+
+.levelup-sub {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.levelup-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.levelup-chips .chip {
+  font-weight: 700;
+  text-transform: none;
+}
+
+.levelup-gear {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  color: #ffd36b;
+}
+
+@keyframes levelup-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .levelup {
+    animation: none;
+  }
+  .bar-fill {
+    transition: none;
+  }
 }
