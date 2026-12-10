@@ -28,8 +28,24 @@ Live at **game.tanseer.qd.je** (coming soon).
 
 ```
 frontend/   Vite + React app (3D hero, HUD, achievement log)
+shared/     Game rules (XP, levels, titles, growth) shared by frontend and Lambda
 amplify/    Amplify Gen 2 backend (added in a later step)
 ```
+
+## Game rules
+
+| Achievement | Stats | Default size |
+|---|---|---|
+| 💪 Strength (muscle, PRs) | STR 80% · VIT 20% | Medium |
+| 🏃 Fitness (weight loss, cardio) | VIT 80% · STR 20% | Medium |
+| 📚 Learning (skills, courses) | INT 100% | Medium |
+| 📜 Certification | INT 70% · RANK 30% | Large |
+| 🗣️ Language | LANG 80% · INT 20% | Medium |
+| 👑 Promotion | RANK 100% | Epic |
+
+Sizes: Small 10 XP · Medium 50 · Large 200 · Epic 1000.
+Hero level needs `100 × level^1.5` XP per level; stats level faster (`50 × level^1.5`).
+Titles rise from *Wandering Squire* → Knight Errant → Knight → Commander → … → *Living Legend*.
 
 ## Local development
 
@@ -37,13 +53,14 @@ amplify/    Amplify Gen 2 backend (added in a later step)
 cd frontend
 npm install
 npm run dev
+npm test     # game engine unit tests
 ```
 
 ## Roadmap
 
 1. [x] Scaffold
 2. [x] 3D stage + VRM hero
-3. [ ] XP / level engine
+3. [x] XP / level engine
 4. [ ] Body growth from stats
 5. [ ] Achievement log + timeline
 6. [ ] Amplify backend (Auth, Data, Lambda)
