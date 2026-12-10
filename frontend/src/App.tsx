@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import './App.css'
 import { Stage } from './scene/Stage'
 import type { HeroGrowth } from '@shared/game/engine'
+import { equippedGear, GEAR_IDS, unlockedGear, type GearId } from '@shared/game/gear'
 import { HERO_NAME } from './config'
 import { useBackend } from './data/useBackend'
 import type { Achievement, AchievementInput } from './data/types'
 import { useGame } from './game/useGame'
+import { Equipment } from './ui/Equipment'
 import { HeroCard } from './ui/HeroCard'
 import { LoginForm } from './ui/LoginForm'
 import { LogAchievementForm } from './ui/LogAchievementForm'
@@ -38,6 +40,15 @@ function devGrowthOverride(): HeroGrowth | null {
   return g
 }
 
+/** Dev-only: `?gear=all` or `?gear=ironShield,sword` previews gear. */
+function devGearOverride(): GearId[] | null {
+  if (!import.meta.env.DEV) return null
+  const raw = new URLSearchParams(location.search).get('gear')
+  if (!raw) return null
+  if (raw === 'all') return [...GEAR_IDS]
+  return raw.split(',').filter((id): id is GearId => (GEAR_IDS as string[]).includes(id))
+}
+
 function App() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
   const [logOpen, setLogOpen] = useState(false)
@@ -48,6 +59,8 @@ function App() {
   const { backend, canEdit } = session
   const game = useGame(backend, canEdit)
   const growth = devGrowthOverride() ?? game.profile.growth
+  const unlocked = useMemo(() => devGearOverride() ?? unlockedGear(game.profile), [game.profile])
+  const equipped = useMemo(() => equippedGear(unlocked), [unlocked])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -122,7 +135,7 @@ function App() {
 
       <main className="layout">
         <section className="stage" aria-label="Hero">
-          <Stage growth={growth} />
+          <Stage growth={growth} gear={equipped} />
           {canEdit && (
             <button type="button" className="btn primary log-btn" onClick={() => setLogOpen(true)}>
               ＋ Log achievement
@@ -133,6 +146,7 @@ function App() {
         <aside className="panel">
           <HeroCard profile={game.profile} name={HERO_NAME} />
           <StatList profile={game.profile} />
+          <Equipment unlocked={unlocked} equipped={equipped} />
           {game.error && (
             <p className="error card">
               {game.error}{' '}

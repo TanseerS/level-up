@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm'
 import * as THREE from 'three'
 import type { HeroGrowth } from '@shared/game/engine'
+import type { GearId } from '@shared/game/gear'
+import { buildGearRig } from './gear'
 
 const MODEL_URL = '/models/hero.vrm'
 
@@ -121,14 +123,15 @@ function applyGrowth(vrm: VRM, g: HeroGrowth) {
 
 type HeroProps = {
   growth: HeroGrowth
+  gear: readonly GearId[]
 }
 
-export function Hero({ growth }: HeroProps) {
+export function Hero({ growth, gear }: HeroProps) {
   const gltf = useLoader(GLTFLoader, MODEL_URL, (loader) => {
     loader.register((parser) => new VRMLoaderPlugin(parser))
   })
 
-  const vrm = useMemo(() => {
+  const { vrm, rig } = useMemo(() => {
     const v = gltf.userData.vrm as VRM
     VRMUtils.removeUnnecessaryVertices(v.scene)
     VRMUtils.combineSkeletons(v.scene)
@@ -137,8 +140,11 @@ export function Hero({ growth }: HeroProps) {
       if (shouldHide(obj)) obj.visible = false
       if (obj instanceof THREE.Mesh) obj.castShadow = true
     })
-    return v
+    // Gear is attached while the model is still in its rest pose.
+    return { vrm: v, rig: buildGearRig(v) }
   }, [gltf])
+
+  useEffect(() => rig.setEquipped(gear), [rig, gear])
 
   useEffect(() => () => VRMUtils.deepDispose(vrm.scene), [vrm])
 
@@ -174,6 +180,7 @@ export function Hero({ growth }: HeroProps) {
       em.setValue('sad', 0.25 * (1 - posture))
     }
 
+    rig.update(t)
     vrm.update(delta)
   })
 

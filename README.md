@@ -45,6 +45,17 @@ amplify/    Amplify Gen 2 backend: Cognito auth, AppSync/DynamoDB data, Lambda f
 
 Sizes: Small 10 XP · Medium 50 · Large 200 · Epic 1000.
 Hero level needs `100 × level^1.5` XP per level; stats level faster (`50 × level^1.5`).
+Gear unlocks (best tier per slot is worn):
+
+| Gear | Unlocked by |
+|---|---|
+| 🛡️ Wooden Buckler → Iron Kite Shield → Runed Aegis | 1 / 3 / 5 certifications |
+| 🦺 Leather Jerkin → Iron Breastplate (+ Steel Pauldrons) → Gilded Commander Plate | 1 / 2 / 3 promotions |
+| 🗡️ Squire’s Longsword | STR level 3 |
+| 💠 Scholar’s Circlet | INT level 3 |
+| 🥾 Pathfinder Boots | VIT level 3 |
+| 🧣 Traveller’s Cape → Polyglot’s Royal Cape | LANG level 2 / 5 |
+
 Titles rise from *Wandering Squire* → Knight Errant → Knight → Commander → … → *Living Legend*.
 
 ## Local development
@@ -90,7 +101,7 @@ npm run sandbox   # deploys a personal sandbox and writes frontend/public/amplif
 4. [x] Body growth from stats
 5. [x] Achievement log + timeline
 6. [x] Amplify backend (Auth, Data, Lambda)
-7. [ ] Gear system
+7. [x] Gear system
 8. [ ] Level-up effects
 9. [ ] Public profile polish
 

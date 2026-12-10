@@ -1,8 +1,11 @@
-import { Suspense } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Suspense, useEffect } from 'react'
+import { Canvas, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { ContactShadows, OrbitControls, Sparkles, useProgress } from '@react-three/drei'
 import { Hero } from './Hero'
 import type { HeroGrowth } from '@shared/game/engine'
+import type { GearId } from '@shared/game/gear'
 
 function Platform() {
   return (
@@ -26,6 +29,23 @@ function Platform() {
   )
 }
 
+/** Soft studio reflections so metal gear reads as metal (no external HDR download). */
+function StudioEnvironment() {
+  const { gl, scene } = useThree()
+  useEffect(() => {
+    const pmrem = new THREE.PMREMGenerator(gl)
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    scene.environment = env
+    scene.environmentIntensity = 0.45
+    return () => {
+      scene.environment = null
+      env.dispose()
+      pmrem.dispose()
+    }
+  }, [gl, scene])
+  return null
+}
+
 /** DOM overlay (outside the canvas) shown while the hero model downloads. */
 function LoadingOverlay() {
   const { active, progress } = useProgress()
@@ -33,7 +53,7 @@ function LoadingOverlay() {
   return <div className="stage-loading">Summoning hero… {Math.round(progress)}%</div>
 }
 
-export function Stage({ growth }: { growth: HeroGrowth }) {
+export function Stage({ growth, gear }: { growth: HeroGrowth; gear: readonly GearId[] }) {
   return (
     <>
       <LoadingOverlay />
@@ -41,6 +61,7 @@ export function Stage({ growth }: { growth: HeroGrowth }) {
         <color attach="background" args={['#0e0f14']} />
         <fog attach="fog" args={['#0e0f14', 6, 14]} />
 
+        <StudioEnvironment />
         <hemisphereLight args={['#b9c4ff', '#2a2230', 0.6]} />
         <directionalLight
           position={[2, 4, 3]}
@@ -53,7 +74,7 @@ export function Stage({ growth }: { growth: HeroGrowth }) {
         <pointLight position={[0, 0.3, 1]} intensity={0.6} color="#e0b04f" distance={3} />
 
         <Suspense fallback={null}>
-          <Hero growth={growth} />
+          <Hero growth={growth} gear={gear} />
         </Suspense>
 
         <Platform />
