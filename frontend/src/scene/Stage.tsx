@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { ContactShadows, OrbitControls, Sparkles, useProgress } from '@react-three/drei'
 import { Burst, type BurstEvent } from './Burst'
 import { Hero } from './Hero'
+import type { HeroModel } from './models'
 import type { HeroGrowth } from '@shared/game/engine'
 import type { GearId } from '@shared/game/gear'
 
@@ -55,13 +56,14 @@ function LoadingOverlay() {
 }
 
 type StageProps = {
+  model: HeroModel
   growth: HeroGrowth
   gear: readonly GearId[]
   /** Latest celebration; `big` adds the victory pose and light pillar. */
   celebration: BurstEvent | null
 }
 
-export function Stage({ growth, gear, celebration }: StageProps) {
+export function Stage({ model, growth, gear, celebration }: StageProps) {
   return (
     <>
       <LoadingOverlay />
@@ -82,7 +84,7 @@ export function Stage({ growth, gear, celebration }: StageProps) {
         <pointLight position={[0, 0.3, 1]} intensity={0.6} color="#e0b04f" distance={3} />
 
         <Suspense fallback={null}>
-          <Hero growth={growth} gear={gear} cheer={celebration?.big ? celebration.id : 0} />
+          <Hero key={model.id} model={model} growth={growth} gear={gear} cheer={celebration?.big ? celebration.id : 0} />
         </Suspense>
 
         <Burst event={celebration} />

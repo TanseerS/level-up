@@ -1,123 +1,94 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm'
+import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from '@pixiv/three-vrm'
 import * as THREE from 'three'
 import type { HeroGrowth } from '@shared/game/engine'
 import type { GearId } from '@shared/game/gear'
 import { buildGearRig } from './gear'
+import { createGrowthRig } from './growthRig'
+import type { HeroModel } from './models'
 
-const MODEL_URL = '/models/hero.vrm'
-
-/** Parts of the sample model that don't fit a fantasy squire. */
-const HIDDEN_NODE_NAMES = new Set(['robo_arm'])
-const HIDDEN_MATERIAL_PREFIXES = ['backpack_', 'anim_logo', 'armgear_', 'robo_', 'glass', 'green_emit']
-
-function shouldHide(obj: THREE.Object3D): boolean {
-  if (HIDDEN_NODE_NAMES.has(obj.name)) return true
-  if (obj instanceof THREE.Mesh) {
-    const materials = Array.isArray(obj.material) ? obj.material : [obj.material]
-    return materials.some((m) => HIDDEN_MATERIAL_PREFIXES.some((p) => m.name.startsWith(p)))
+function hiderFor(model: HeroModel) {
+  const nodes = new Set(model.hideNodes ?? [])
+  const prefixes = model.hideMaterialPrefixes ?? []
+  return (obj: THREE.Object3D): boolean => {
+    if (nodes.has(obj.name)) return true
+    if (prefixes.length && obj instanceof THREE.Mesh) {
+      const materials = Array.isArray(obj.material) ? obj.material : [obj.material]
+      return materials.some((m) => prefixes.some((p) => m.name.startsWith(p)))
+    }
+    return false
   }
-  return false
 }
 
-/**
- * Pose for the "weak squire": arms hanging, shoulders slumped, head a bit low.
- * `posture` (0 → weak, 1 → heroic) will be driven by stats in a later step.
- */
-function applyIdlePose(vrm: VRM, t: number, posture: number) {
-  const h = vrm.humanoid
-  const bone = (name: Parameters<typeof h.getNormalizedBoneNode>[0]) => h.getNormalizedBoneNode(name)
-
-  const breath = Math.sin(t * 1.6)
-  const sway = Math.sin(t * 0.7)
-  const slouch = 1 - posture
-
-  // Arms down from T-pose, slightly forward, gently swinging with breath.
-  const armDown = 1.25 - posture * 0.1
-  const leftUpper = bone('leftUpperArm')
-  const rightUpper = bone('rightUpperArm')
-  if (leftUpper) {
-    leftUpper.rotation.z = -armDown + breath * 0.02
-    leftUpper.rotation.x = 0.05 * slouch
-  }
-  if (rightUpper) {
-    rightUpper.rotation.z = armDown - breath * 0.02
-    rightUpper.rotation.x = 0.05 * slouch
-  }
-  const leftLower = bone('leftLowerArm')
-  const rightLower = bone('rightLowerArm')
-  if (leftLower) leftLower.rotation.y = 0.15
-  if (rightLower) rightLower.rotation.y = -0.15
-
-  // Spine: slouched forward when weak, upright and chest-out when heroic.
-  const spine = bone('spine')
-  const chest = bone('chest')
-  const neck = bone('neck')
-  const head = bone('head')
-  if (spine) spine.rotation.x = 0.12 * slouch - 0.03 * posture
-  if (chest) chest.rotation.x = 0.06 * slouch + breath * 0.015
-  if (neck) neck.rotation.x = 0.1 * slouch
-  if (head) {
-    head.rotation.x = 0.08 * slouch + breath * 0.01
-    head.rotation.y = sway * 0.08
-  }
-
-  // Shoulders drop when weak.
-  const ls = bone('leftShoulder')
-  const rs = bone('rightShoulder')
-  if (ls) ls.rotation.z = -0.08 * slouch
-  if (rs) rs.rotation.z = 0.08 * slouch
-
-  // Heroic stance: feet planted wider as posture improves.
-  const ll = bone('leftUpperLeg')
-  const rl = bone('rightUpperLeg')
-  if (ll) ll.rotation.z = 0.07 * posture
-  if (rl) rl.rotation.z = -0.07 * posture
-  const lf = bone('leftFoot')
-  const rf = bone('rightFoot')
-  if (lf) lf.rotation.z = -0.07 * posture
-  if (rf) rf.rotation.z = 0.07 * posture
-
-  // Subtle weight shift.
-  const hips = bone('hips')
-  if (hips) hips.rotation.y = sway * 0.04
-}
+type Rot = { x: number; y: number; z: number }
+/** Bone rotations in VRM 1.0 normalized space (model facing +Z). */
+type Pose = Map<VRMHumanBoneName, Rot>
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
 /**
- * Reshape the body by scaling raw skeleton bones.
- * Limb bones in this rig run along their local Y axis, so X/Z scale = thickness.
- * Children inherit scale, so each child undoes its parent's scale where needed
- * (hands, feet, neck/head stay their normal size).
+ * Idle pose: posture 0 = weak squire (arms hanging, shoulders slumped, head low),
+ * posture 1 = proud hero (upright, chest out, feet planted wider).
  */
-function applyGrowth(vrm: VRM, g: HeroGrowth) {
-  const raw = (name: Parameters<typeof vrm.humanoid.getRawBoneNode>[0]) => vrm.humanoid.getRawBoneNode(name)
+function idlePose(t: number, posture: number): Pose {
+  const breath = Math.sin(t * 1.6)
+  const sway = Math.sin(t * 0.7)
+  const slouch = 1 - posture
+  const armDown = 1.25 - posture * 0.1
+  return new Map<VRMHumanBoneName, Rot>([
+    ['leftUpperArm', { x: 0.05 * slouch, y: 0, z: -armDown + breath * 0.02 }],
+    ['rightUpperArm', { x: 0.05 * slouch, y: 0, z: armDown - breath * 0.02 }],
+    ['leftLowerArm', { x: 0, y: 0.15, z: 0 }],
+    ['rightLowerArm', { x: 0, y: -0.15, z: 0 }],
+    ['spine', { x: 0.12 * slouch - 0.03 * posture, y: 0, z: 0 }],
+    ['chest', { x: 0.06 * slouch + breath * 0.015, y: 0, z: 0 }],
+    ['neck', { x: 0.1 * slouch, y: 0, z: 0 }],
+    ['head', { x: 0.08 * slouch + breath * 0.01, y: sway * 0.08, z: 0 }],
+    ['leftShoulder', { x: 0, y: 0, z: -0.08 * slouch }],
+    ['rightShoulder', { x: 0, y: 0, z: 0.08 * slouch }],
+    ['leftUpperLeg', { x: 0, y: 0, z: 0.07 * posture }],
+    ['rightUpperLeg', { x: 0, y: 0, z: -0.07 * posture }],
+    ['leftFoot', { x: 0, y: 0, z: -0.07 * posture }],
+    ['rightFoot', { x: 0, y: 0, z: 0.07 * posture }],
+    ['hips', { x: 0, y: sway * 0.04, z: 0 }],
+  ])
+}
 
-  // VIT: starts a little soft around the middle, becomes lean.
-  const waistW = lerp(1.08, 0.97, g.lean)
-  const waistD = lerp(1.12, 0.96, g.lean)
-  // STR: skinny → broad chest and thick arms/legs.
-  const chestW = lerp(0.95, 1.24, g.muscle)
-  const chestD = lerp(0.97, 1.16, g.muscle)
-  const arm = lerp(0.86, 1.32, g.muscle)
-  const thigh = lerp(0.94, 1.16, g.muscle)
+/** Victory pose: both arms raised in a V, chest up. */
+const CHEER_POSE: [VRMHumanBoneName, Partial<Rot>][] = [
+  ['leftUpperArm', { x: 0, z: 0.95 }],
+  ['rightUpperArm', { x: 0, z: -0.95 }],
+  ['leftLowerArm', { z: 0.35 }],
+  ['rightLowerArm', { z: -0.35 }],
+  ['spine', { x: -0.08 }],
+  ['chest', { x: -0.06 }],
+  ['neck', { x: -0.05 }],
+  ['head', { x: -0.12 }],
+]
 
-  raw('spine')?.scale.set(waistW, 1, waistD)
-  raw('chest')?.scale.set(chestW / waistW, 1, chestD / waistD)
-  raw('neck')?.scale.set(1 / chestW, 1, 1 / chestD)
+function blendCheer(pose: Pose, c: number) {
+  if (c <= 0) return
+  for (const [name, target] of CHEER_POSE) {
+    const r = pose.get(name) ?? { x: 0, y: 0, z: 0 }
+    for (const axis of ['x', 'y', 'z'] as const) {
+      const v = target[axis]
+      if (v !== undefined) r[axis] = lerp(r[axis], v, c)
+    }
+    pose.set(name, r)
+  }
+}
 
-  for (const side of ['left', 'right'] as const) {
-    // Shoulder bone axes: local X ≈ world Z, local Y ≈ world X.
-    raw(`${side}Shoulder`)?.scale.set(1 / chestD, 1 / chestW, 1)
-    raw(`${side}UpperArm`)?.scale.set(arm, 1, arm)
-    raw(`${side}Hand`)?.scale.set(1 / arm, 1, 1 / arm)
-
-    raw(`${side}UpperLeg`)?.scale.set(thigh, 1, thigh)
-    // Foot axes: local X ≈ world X, local Y ≈ world Z (forward).
-    raw(`${side}Foot`)?.scale.set(1 / thigh, 1 / thigh, 1)
+/**
+ * Write a pose to the normalized bones. VRM 0.x rigs are authored facing -Z, so after
+ * rotateVRM0 their normalized X/Z rotations are mirrored relative to VRM 1.0.
+ */
+function writePose(vrm: VRM, pose: Pose, mirrored: boolean) {
+  const sign = mirrored ? -1 : 1
+  for (const [name, r] of pose) {
+    const node = vrm.humanoid.getNormalizedBoneNode(name)
+    if (node) node.rotation.set(r.x * sign, r.y, r.z * sign)
   }
 }
 
@@ -131,43 +102,27 @@ function cheerAmount(t: number): number {
   return Math.min(up, down)
 }
 
-/** Victory pose: both arms raised in a V, chest up, little hops. Blended over the idle pose. */
-function applyCheer(vrm: VRM, c: number, t: number) {
-  if (c <= 0) return
-  const bone = (name: Parameters<typeof vrm.humanoid.getNormalizedBoneNode>[0]) => vrm.humanoid.getNormalizedBoneNode(name)
-  const blend = (node: THREE.Object3D | null, axis: 'x' | 'y' | 'z', target: number) => {
-    if (node) node.rotation[axis] = lerp(node.rotation[axis], target, c)
-  }
-  blend(bone('leftUpperArm'), 'z', 0.95)
-  blend(bone('rightUpperArm'), 'z', -0.95)
-  blend(bone('leftUpperArm'), 'x', 0)
-  blend(bone('rightUpperArm'), 'x', 0)
-  blend(bone('leftLowerArm'), 'z', 0.35)
-  blend(bone('rightLowerArm'), 'z', -0.35)
-  blend(bone('spine'), 'x', -0.08)
-  blend(bone('chest'), 'x', -0.06)
-  blend(bone('neck'), 'x', -0.05)
-  blend(bone('head'), 'x', -0.12)
-  const hips = bone('hips')
-  if (hips) hips.position.y = hips.userData.restY + Math.abs(Math.sin(t * 7)) * 0.05 * c
-}
-
 type HeroProps = {
+  model: HeroModel
   growth: HeroGrowth
   gear: readonly GearId[]
   /** Changes to a new value to trigger the victory pose. */
   cheer: number
 }
 
-export function Hero({ growth, gear, cheer }: HeroProps) {
-  const gltf = useLoader(GLTFLoader, MODEL_URL, (loader) => {
+export function Hero({ model, growth, gear, cheer }: HeroProps) {
+  const gltf = useLoader(GLTFLoader, model.file, (loader) => {
     loader.register((parser) => new VRMLoaderPlugin(parser))
   })
 
-  const { vrm, rig } = useMemo(() => {
+  const { vrm, rig, grow, mirrored } = useMemo(() => {
     const v = gltf.userData.vrm as VRM
+    // VRM 0.x models face -Z; turn them to face the camera like VRM 1.0.
+    const isVrm0 = v.meta?.metaVersion === '0'
+    if (isVrm0) VRMUtils.rotateVRM0(v)
     VRMUtils.removeUnnecessaryVertices(v.scene)
     VRMUtils.combineSkeletons(v.scene)
+    const shouldHide = hiderFor(model)
     v.scene.traverse((obj) => {
       obj.frustumCulled = false
       if (shouldHide(obj)) obj.visible = false
@@ -175,9 +130,9 @@ export function Hero({ growth, gear, cheer }: HeroProps) {
     })
     const hips = v.humanoid.getNormalizedBoneNode('hips')
     if (hips) hips.userData.restY = hips.position.y
-    // Gear is attached while the model is still in its rest pose.
-    return { vrm: v, rig: buildGearRig(v) }
-  }, [gltf])
+    // Gear and growth axes are measured while the model is still in its rest pose.
+    return { vrm: v, rig: buildGearRig(v), grow: createGrowthRig(v), mirrored: isVrm0 }
+  }, [gltf, model])
 
   useEffect(() => rig.setEquipped(gear), [rig, gear])
 
@@ -202,11 +157,15 @@ export function Hero({ growth, gear, cheer }: HeroProps) {
     g.posture = lerp(g.posture, growth.posture, k)
     const posture = g.posture
 
-    applyGrowth(vrm, g)
-    applyIdlePose(vrm, t, posture)
+    grow(g)
     if (cheerStart.current === null) cheerStart.current = t
     const c = cheerAmount(t - cheerStart.current)
-    applyCheer(vrm, c, t)
+    const pose = idlePose(t, posture)
+    blendCheer(pose, c)
+    writePose(vrm, pose, mirrored)
+    // Little victory hops.
+    const hips = vrm.humanoid.getNormalizedBoneNode('hips')
+    if (hips) hips.position.y = hips.userData.restY + Math.abs(Math.sin(t * 7)) * 0.05 * c
 
     // Random blinking.
     const em = vrm.expressionManager

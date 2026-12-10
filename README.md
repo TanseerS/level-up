@@ -107,4 +107,10 @@ npm run sandbox   # deploys a personal sandbox and writes frontend/public/amplif
 
 ## Credits
 
-- Hero placeholder model: **Seed-san** by VirtualCast, Inc., licensed under the [VRM Public License 1.0](https://vrm.dev/licenses/1.0/). The robot arm and backpack are hidden at runtime to fit the fantasy setting.
+Hero models (selectable in ⚙ Settings; textures recompressed to shrink downloads):
+
+- **Seed**: Seed-san by VirtualCast, Inc., [VRM Public License 1.0](https://vrm.dev/licenses/1.0/). The robot arm and backpack are hidden at runtime.
+- **Fumiriya**, **Kai**, **Shibu**: VRoid Studio sample models by pixiv Inc., released under [CC0](https://vroid.pixiv.help/hc/en-us/articles/4402614652569).
+
+Gear and body growth fit any VRoid-style model automatically: the body is measured in its rest pose
+(torso, head, calves, feet, forearms) and bone axes are detected at load.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import './App.css'
+import { findModel } from './scene/models'
 import { Stage } from './scene/Stage'
 import type { HeroGrowth } from '@shared/game/engine'
 import { equippedGear, GEAR_IDS, unlockedGear, type GearId } from '@shared/game/gear'
@@ -15,6 +16,7 @@ import { LevelUpBanner } from './ui/LevelUpBanner'
 import { LoginForm } from './ui/LoginForm'
 import { LogAchievementForm } from './ui/LogAchievementForm'
 import { Modal } from './ui/Modal'
+import { SettingsForm } from './ui/SettingsForm'
 import { StageHud } from './ui/StageHud'
 import { StatList } from './ui/StatList'
 import { TrophyHall } from './ui/TrophyHall'
@@ -54,10 +56,17 @@ function devGearOverride(): GearId[] | null {
   return raw.split(',').filter((id): id is GearId => (GEAR_IDS as string[]).includes(id))
 }
 
+/** Dev-only: `?model=shino` previews a hero model. */
+function devModelOverride(): string | null {
+  if (!import.meta.env.DEV) return null
+  return new URLSearchParams(location.search).get('model')
+}
+
 function App() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
   const [logOpen, setLogOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [celebration, setCelebration] = useState<BurstEvent | null>(null)
   const [banner, setBanner] = useState<LogResult | null>(null)
@@ -69,6 +78,7 @@ function App() {
   const growth = devGrowthOverride() ?? game.growth
   const unlocked = useMemo(() => devGearOverride() ?? unlockedGear(game.profile), [game.profile])
   const equipped = useMemo(() => equippedGear(unlocked), [unlocked])
+  const model = findModel(devModelOverride() ?? game.data.settings.heroModel)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -84,6 +94,7 @@ function App() {
   const closeLog = useCallback(() => setLogOpen(false), [])
   const closeLogin = useCallback(() => setLoginOpen(false), [])
   const closeBanner = useCallback(() => setBanner(null), [])
+  const closeSettings = useCallback(() => setSettingsOpen(false), [])
 
   async function handleLog(input: AchievementInput) {
     const result = await game.log(input)
@@ -136,6 +147,11 @@ function App() {
                 🔑
               </button>
             ))}
+          {canEdit && (
+            <button type="button" className="icon-btn" aria-label="Settings" title="Settings" onClick={() => setSettingsOpen(true)}>
+              ⚙
+            </button>
+          )}
           <button
             type="button"
             className="icon-btn"
@@ -161,7 +177,7 @@ function App() {
 
       <main className="layout">
         <section className="stage" aria-label="Hero">
-          <Stage growth={growth} gear={equipped} celebration={celebration} />
+          <Stage model={model} growth={growth} gear={equipped} celebration={celebration} />
           <StageHud profile={game.profile} name={HERO_NAME} />
           {banner && <LevelUpBanner result={banner} onDone={closeBanner} />}
           {canEdit && (
@@ -192,9 +208,9 @@ function App() {
             onDelete={(a) => void handleDelete(a)}
           />
           <p className="credit">
-            Hero model: Seed-san by VirtualCast, Inc. (
-            <a href="https://vrm.dev/licenses/1.0/" target="_blank" rel="noreferrer">
-              VRM Public License 1.0
+            Hero model: {model.credit} (
+            <a href={model.licenseUrl} target="_blank" rel="noreferrer">
+              {model.license}
             </a>
             )
           </p>
@@ -204,6 +220,20 @@ function App() {
       {logOpen && (
         <Modal title="Log an achievement" onClose={closeLog}>
           <LogAchievementForm onSubmit={handleLog} onCancel={closeLog} />
+        </Modal>
+      )}
+
+      {settingsOpen && (
+        <Modal title="Settings" onClose={closeSettings}>
+          <SettingsForm
+            settings={game.data.settings}
+            onCancel={closeSettings}
+            onSave={async (s) => {
+              await game.saveSettings(s)
+              setSettingsOpen(false)
+              setToast('Settings saved.')
+            }}
+          />
         </Modal>
       )}
 
