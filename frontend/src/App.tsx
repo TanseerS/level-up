@@ -66,7 +66,7 @@ function App() {
   const session = useBackend()
   const { backend, canEdit } = session
   const game = useGame(backend, canEdit)
-  const growth = devGrowthOverride() ?? game.profile.growth
+  const growth = devGrowthOverride() ?? game.growth
   const unlocked = useMemo(() => devGearOverride() ?? unlockedGear(game.profile), [game.profile])
   const equipped = useMemo(() => equippedGear(unlocked), [unlocked])
 

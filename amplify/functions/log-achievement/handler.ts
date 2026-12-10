@@ -1,26 +1,20 @@
 import { randomUUID } from 'node:crypto'
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
-import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb'
+import { PutCommand } from '@aws-sdk/lib-dynamodb'
 import { scoreAchievement } from '../../../shared/game/engine'
+import type { Achievement } from '../../../shared/game/types'
 import { validateAchievementInput } from '../../../shared/game/validation'
 import type { Schema } from '../../data/resource'
-
-const db = DynamoDBDocumentClient.from(new DynamoDBClient({}))
-const TABLE = process.env.ACHIEVEMENT_TABLE
+import { achievementItem, db, table } from '../shared/tables'
 
 /** Validates the achievement, computes XP server-side and stores it. */
 export const handler: Schema['logAchievement']['functionHandler'] = async (event) => {
-  if (!TABLE) throw new Error('ACHIEVEMENT_TABLE is not configured')
-
   const result = validateAchievementInput(event.arguments as Record<string, unknown>)
   if (!result.ok) throw new Error(`Invalid achievement: ${Object.values(result.errors).join(' ')}`)
   const input = result.value
 
-  const { xp, statXp } = scoreAchievement(input.category, input.size)
   const now = new Date().toISOString()
-  const item = {
+  const achievement: Achievement = {
     id: randomUUID(),
-    __typename: 'Achievement',
     title: input.title,
     description: input.description ?? null,
     category: input.category,
@@ -28,16 +22,11 @@ export const handler: Schema['logAchievement']['functionHandler'] = async (event
     date: input.date,
     proofUrl: input.proofUrl ?? null,
     visibility: input.visibility,
-    xp,
-    strXp: statXp.STR,
-    vitXp: statXp.VIT,
-    intXp: statXp.INT,
-    langXp: statXp.LANG,
-    rankXp: statXp.RANK,
+    ...scoreAchievement(input.category, input.size),
     createdAt: now,
-    updatedAt: now,
+    questId: null,
   }
-
-  await db.send(new PutCommand({ TableName: TABLE, Item: item, ConditionExpression: 'attribute_not_exists(id)' }))
-  return item
+  const item = achievementItem(achievement, now)
+  await db.send(new PutCommand({ TableName: table('ACHIEVEMENT_TABLE'), Item: item, ConditionExpression: 'attribute_not_exists(id)' }))
+  return item as unknown as Schema['logAchievement']['returnType']
 }

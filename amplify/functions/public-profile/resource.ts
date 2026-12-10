@@ -1,8 +1,8 @@
 import { defineFunction } from '@aws-amplify/backend'
 
-export const getProfile = defineFunction({
-  name: 'get-profile',
+export const publicProfile = defineFunction({
+  name: 'public-profile',
   entry: './handler.ts',
-  timeoutSeconds: 10,
+  timeoutSeconds: 15,
   resourceGroupName: 'data',
 })

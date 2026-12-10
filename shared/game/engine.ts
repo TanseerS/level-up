@@ -102,9 +102,12 @@ export function isVisibility(v: unknown): v is Visibility {
   return typeof v === 'string' && (VISIBILITIES as readonly string[]).includes(v)
 }
 
-/** XP awarded for an achievement and how it splits across stats (integers that sum to the total). */
-export function scoreAchievement(category: Category, size: Size): { xp: number; statXp: StatXp } {
-  const xp = SIZE_XP[size]
+/**
+ * XP awarded for an achievement and how it splits across stats (integers that sum to the total).
+ * `multiplier` is used for quest bonuses.
+ */
+export function scoreAchievement(category: Category, size: Size, multiplier = 1): { xp: number; statXp: StatXp } {
+  const xp = Math.round(SIZE_XP[size] * multiplier)
   const statXp = emptyStatXp()
   const split = CATEGORY_INFO[category].split
   let assigned = 0
