@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows, OrbitControls, Sparkles, useProgress } from '@react-three/drei'
 import { Hero } from './Hero'
+import type { HeroGrowth } from '@shared/game/engine'
 
 function Platform() {
   return (
@@ -32,7 +33,7 @@ function LoadingOverlay() {
   return <div className="stage-loading">Summoning hero… {Math.round(progress)}%</div>
 }
 
-export function Stage() {
+export function Stage({ growth }: { growth: HeroGrowth }) {
   return (
     <>
       <LoadingOverlay />
@@ -52,7 +53,7 @@ export function Stage() {
         <pointLight position={[0, 0.3, 1]} intensity={0.6} color="#e0b04f" distance={3} />
 
         <Suspense fallback={null}>
-          <Hero posture={0} />
+          <Hero growth={growth} />
         </Suspense>
 
         <Platform />

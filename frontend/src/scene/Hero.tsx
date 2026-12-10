@@ -3,6 +3,7 @@ import { useFrame, useLoader } from '@react-three/fiber'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm'
 import * as THREE from 'three'
+import type { HeroGrowth } from '@shared/game/engine'
 
 const MODEL_URL = '/models/hero.vrm'
 
@@ -67,16 +68,62 @@ function applyIdlePose(vrm: VRM, t: number, posture: number) {
   if (ls) ls.rotation.z = -0.08 * slouch
   if (rs) rs.rotation.z = 0.08 * slouch
 
+  // Heroic stance: feet planted wider as posture improves.
+  const ll = bone('leftUpperLeg')
+  const rl = bone('rightUpperLeg')
+  if (ll) ll.rotation.z = 0.07 * posture
+  if (rl) rl.rotation.z = -0.07 * posture
+  const lf = bone('leftFoot')
+  const rf = bone('rightFoot')
+  if (lf) lf.rotation.z = -0.07 * posture
+  if (rf) rf.rotation.z = 0.07 * posture
+
   // Subtle weight shift.
   const hips = bone('hips')
   if (hips) hips.rotation.y = sway * 0.04
 }
 
-type HeroProps = {
-  posture?: number
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+
+/**
+ * Reshape the body by scaling raw skeleton bones.
+ * Limb bones in this rig run along their local Y axis, so X/Z scale = thickness.
+ * Children inherit scale, so each child undoes its parent's scale where needed
+ * (hands, feet, neck/head stay their normal size).
+ */
+function applyGrowth(vrm: VRM, g: HeroGrowth) {
+  const raw = (name: Parameters<typeof vrm.humanoid.getRawBoneNode>[0]) => vrm.humanoid.getRawBoneNode(name)
+
+  // VIT: starts a little soft around the middle, becomes lean.
+  const waistW = lerp(1.08, 0.97, g.lean)
+  const waistD = lerp(1.12, 0.96, g.lean)
+  // STR: skinny → broad chest and thick arms/legs.
+  const chestW = lerp(0.95, 1.24, g.muscle)
+  const chestD = lerp(0.97, 1.16, g.muscle)
+  const arm = lerp(0.86, 1.32, g.muscle)
+  const thigh = lerp(0.94, 1.16, g.muscle)
+
+  raw('spine')?.scale.set(waistW, 1, waistD)
+  raw('chest')?.scale.set(chestW / waistW, 1, chestD / waistD)
+  raw('neck')?.scale.set(1 / chestW, 1, 1 / chestD)
+
+  for (const side of ['left', 'right'] as const) {
+    // Shoulder bone axes: local X ≈ world Z, local Y ≈ world X.
+    raw(`${side}Shoulder`)?.scale.set(1 / chestD, 1 / chestW, 1)
+    raw(`${side}UpperArm`)?.scale.set(arm, 1, arm)
+    raw(`${side}Hand`)?.scale.set(1 / arm, 1, 1 / arm)
+
+    raw(`${side}UpperLeg`)?.scale.set(thigh, 1, thigh)
+    // Foot axes: local X ≈ world X, local Y ≈ world Z (forward).
+    raw(`${side}Foot`)?.scale.set(1 / thigh, 1 / thigh, 1)
+  }
 }
 
-export function Hero({ posture = 0 }: HeroProps) {
+type HeroProps = {
+  growth: HeroGrowth
+}
+
+export function Hero({ growth }: HeroProps) {
   const gltf = useLoader(GLTFLoader, MODEL_URL, (loader) => {
     loader.register((parser) => new VRMLoaderPlugin(parser))
   })
@@ -95,11 +142,21 @@ export function Hero({ posture = 0 }: HeroProps) {
 
   useEffect(() => () => VRMUtils.deepDispose(vrm.scene), [vrm])
 
+  // Displayed growth eases toward the target so changes animate.
+  const shown = useRef<HeroGrowth>({ ...growth })
   const nextBlink = useRef(2)
   const blinkStart = useRef(-1)
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime
+    const k = 1 - Math.exp(-delta * 1.5)
+    const g = shown.current
+    g.muscle = lerp(g.muscle, growth.muscle, k)
+    g.lean = lerp(g.lean, growth.lean, k)
+    g.posture = lerp(g.posture, growth.posture, k)
+    const posture = g.posture
+
+    applyGrowth(vrm, g)
     applyIdlePose(vrm, t, posture)
 
     // Random blinking.

@@ -61,7 +61,7 @@ npm test     # game engine unit tests
 1. [x] Scaffold
 2. [x] 3D stage + VRM hero
 3. [x] XP / level engine
-4. [ ] Body growth from stats
+4. [x] Body growth from stats
 5. [ ] Achievement log + timeline
 6. [ ] Amplify backend (Auth, Data, Lambda)
 7. [ ] Gear system
