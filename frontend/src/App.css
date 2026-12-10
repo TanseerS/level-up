@@ -322,6 +322,11 @@
   background: transparent;
 }
 
+.small-btn {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
 .link-btn {
   background: none;
   border: none;

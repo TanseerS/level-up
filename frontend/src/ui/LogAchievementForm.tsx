@@ -27,7 +27,12 @@ export function LogAchievementForm({ onSubmit, onCancel }: Props) {
   const preview = scoreAchievement(category, size)
 
   function clearError(field: string) {
-    if (errors[field]) setErrors(({ [field]: _, ...rest }) => rest)
+    if (!errors[field]) return
+    setErrors((prev) => {
+      const next = { ...prev }
+      delete next[field]
+      return next
+    })
   }
 
   function pickCategory(c: Category) {

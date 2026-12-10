@@ -3,10 +3,11 @@ import './App.css'
 import { Stage } from './scene/Stage'
 import type { HeroGrowth } from '@shared/game/engine'
 import { HERO_NAME } from './config'
-import { localBackend } from './data/localBackend'
+import { useBackend } from './data/useBackend'
 import type { Achievement, AchievementInput } from './data/types'
 import { useGame } from './game/useGame'
 import { HeroCard } from './ui/HeroCard'
+import { LoginForm } from './ui/LoginForm'
 import { LogAchievementForm } from './ui/LogAchievementForm'
 import { Modal } from './ui/Modal'
 import { StatList } from './ui/StatList'
@@ -40,10 +41,11 @@ function devGrowthOverride(): HeroGrowth | null {
 function App() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
   const [logOpen, setLogOpen] = useState(false)
+  const [loginOpen, setLoginOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
-  const backend = localBackend
-  const canEdit = true
+  const session = useBackend()
+  const { backend, canEdit } = session
   const game = useGame(backend, canEdit)
   const growth = devGrowthOverride() ?? game.profile.growth
 
@@ -59,6 +61,7 @@ function App() {
   }, [toast])
 
   const closeLog = useCallback(() => setLogOpen(false), [])
+  const closeLogin = useCallback(() => setLoginOpen(false), [])
 
   async function handleLog(input: AchievementInput) {
     const { achievement } = await game.log(input)
@@ -91,7 +94,21 @@ function App() {
           <span>Level Up</span>
         </div>
         <div className="topbar-actions">
-          {backend.mode === 'local' && <span className="chip" title="Data is saved in this browser only">Local mode</span>}
+          {backend?.mode === 'local' && (
+            <span className="chip" title="No cloud backend configured: data is saved in this browser only">
+              Local mode
+            </span>
+          )}
+          {session.auth &&
+            (session.owner ? (
+              <button type="button" className="btn ghost small-btn" onClick={() => void session.signOut()} title={session.owner}>
+                Sign out
+              </button>
+            ) : (
+              <button type="button" className="icon-btn" aria-label="Owner sign in" title="Owner sign in" onClick={() => setLoginOpen(true)}>
+                🔑
+              </button>
+            ))}
           <button
             type="button"
             className="icon-btn"
@@ -144,6 +161,20 @@ function App() {
       {logOpen && (
         <Modal title="Log an achievement" onClose={closeLog}>
           <LogAchievementForm onSubmit={handleLog} onCancel={closeLog} />
+        </Modal>
+      )}
+
+      {loginOpen && session.auth && (
+        <Modal title="Owner sign in" onClose={closeLogin}>
+          <LoginForm
+            auth={session.auth}
+            onCancel={closeLogin}
+            onDone={() => {
+              setLoginOpen(false)
+              void session.refreshOwner()
+              setToast('Welcome back, hero.')
+            }}
+          />
         </Modal>
       )}
 

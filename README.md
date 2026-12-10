@@ -29,7 +29,7 @@ Live at **game.tanseer.qd.je** (coming soon).
 ```
 frontend/   Vite + React app (3D hero, HUD, achievement log)
 shared/     Game rules (XP, levels, titles, growth) shared by frontend and Lambda
-amplify/    Amplify Gen 2 backend (added in a later step)
+amplify/    Amplify Gen 2 backend: Cognito auth, AppSync/DynamoDB data, Lambda functions
 ```
 
 ## Game rules
@@ -56,6 +56,32 @@ npm run dev
 npm test     # game engine unit tests
 ```
 
+Without an `amplify_outputs.json` the app runs in **local mode** (data saved in the browser).
+
+## Backend
+
+Amplify Gen 2 (`amplify/`):
+
+- **Auth**: Cognito user pool with email login. Self sign-up is disabled, so the only account is the owner's.
+  Guest identities are enabled so visitors can read the public profile.
+- **Data**: `Achievement` model in DynamoDB. Only the signed-in owner can read, update (visibility) or delete.
+- **Lambda `log-achievement`**: validates input and computes XP server-side with `shared/game`, so XP can't be faked from the browser.
+- **Lambda `get-profile`**: public read-only list where secret achievements are redacted (XP kept, details hidden).
+
+The frontend loads `/amplify_outputs.json` at runtime; the CI deploy writes it into `frontend/public/`.
+
+### Create the owner account
+
+After the first backend deploy: **Cognito → User pools → (amplify pool) → Users → Create user** with your email
+and a temporary password. On first sign-in (🔑 button on the site) you'll be asked to choose a new password.
+
+### Cloud sandbox (optional, for local development against AWS)
+
+```bash
+npm install
+npm run sandbox   # deploys a personal sandbox and writes frontend/public/amplify_outputs.json
+```
+
 ## Roadmap
 
 1. [x] Scaffold
@@ -63,7 +89,7 @@ npm test     # game engine unit tests
 3. [x] XP / level engine
 4. [x] Body growth from stats
 5. [x] Achievement log + timeline
-6. [ ] Amplify backend (Auth, Data, Lambda)
+6. [x] Amplify backend (Auth, Data, Lambda)
 7. [ ] Gear system
 8. [ ] Level-up effects
 9. [ ] Public profile polish
