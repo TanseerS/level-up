@@ -164,14 +164,14 @@ const CAPE_H = 0.78
 
 function cape(cloth: THREE.Material, trim: THREE.Material) {
   const g = new THREE.Group()
-  g.position.set(0, 1.25, -0.12)
+  g.position.set(0, 1.215, -0.115)
   g.rotation.x = 0.08
   const geo = new THREE.PlaneGeometry(CAPE_W, CAPE_H, 6, 12)
   geo.translate(0, -CAPE_H / 2, 0)
   const cloak = mesh(geo, cloth)
   cloak.name = 'cape-cloth'
   cloak.userData.rest = Float32Array.from(geo.attributes.position.array)
-  const clasp = mesh(new THREE.BoxGeometry(CAPE_W + 0.04, 0.03, 0.03), trim, [0, 0, 0.01])
+  const clasp = mesh(new THREE.BoxGeometry(CAPE_W * 0.8, 0.022, 0.02), trim, [0, -0.01, -0.004])
   g.add(cloak, clasp)
   return g
 }

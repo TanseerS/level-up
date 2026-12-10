@@ -15,7 +15,9 @@ import { LevelUpBanner } from './ui/LevelUpBanner'
 import { LoginForm } from './ui/LoginForm'
 import { LogAchievementForm } from './ui/LogAchievementForm'
 import { Modal } from './ui/Modal'
+import { StageHud } from './ui/StageHud'
 import { StatList } from './ui/StatList'
+import { TrophyHall } from './ui/TrophyHall'
 import { Timeline } from './ui/Timeline'
 
 type Theme = 'dark' | 'light'
@@ -160,6 +162,7 @@ function App() {
       <main className="layout">
         <section className="stage" aria-label="Hero">
           <Stage growth={growth} gear={equipped} celebration={celebration} />
+          <StageHud profile={game.profile} name={HERO_NAME} />
           {banner && <LevelUpBanner result={banner} onDone={closeBanner} />}
           {canEdit && (
             <button type="button" className="btn primary log-btn" onClick={() => setLogOpen(true)}>
@@ -172,6 +175,7 @@ function App() {
           <HeroCard profile={game.profile} name={HERO_NAME} />
           <StatList profile={game.profile} />
           <Equipment unlocked={unlocked} equipped={equipped} />
+          <TrophyHall achievements={game.achievements} />
           {game.error && (
             <p className="error card">
               {game.error}{' '}

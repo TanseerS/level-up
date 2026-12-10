@@ -2,7 +2,7 @@
 
 A 3D anime-style RPG hero that represents me and levels up with real-life achievements: learning new skills, losing weight, gaining muscle, learning languages, earning certifications and getting promoted.
 
-Live at **game.tanseer.qd.je** (coming soon).
+Live at **game.tanseer.qd.je**.
 
 ## Concept
 
@@ -103,7 +103,7 @@ npm run sandbox   # deploys a personal sandbox and writes frontend/public/amplif
 6. [x] Amplify backend (Auth, Data, Lambda)
 7. [x] Gear system
 8. [x] Level-up effects
-9. [ ] Public profile polish
+9. [x] Public profile polish
 
 ## Credits
 
