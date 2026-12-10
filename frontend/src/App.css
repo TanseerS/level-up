@@ -58,6 +58,10 @@
   background: #0e0f14;
 }
 
+:root[data-theme='light'] .stage {
+  background: #dfe9f2;
+}
+
 .stage canvas {
   touch-action: none;
 }
@@ -772,6 +776,11 @@
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+}
+
+.hud-world {
+  font-size: 11px;
+  opacity: 0.8;
 }
 
 .hud-xp {

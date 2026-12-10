@@ -2,34 +2,15 @@ import { Suspense, useEffect } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { ContactShadows, OrbitControls, Sparkles, useProgress } from '@react-three/drei'
+import { ContactShadows, OrbitControls, useProgress } from '@react-three/drei'
 import { Burst, type BurstEvent } from './Burst'
 import { Hero } from './Hero'
+import { World } from './World'
+import { PALETTES, type TimeOfDay } from './palettes'
+import type { WorldTier } from '@shared/game/world'
 import type { HeroModel } from './models'
 import type { HeroGrowth } from '@shared/game/engine'
 import type { GearId } from '@shared/game/gear'
-
-function Platform() {
-  return (
-    <group>
-      {/* Stone dais */}
-      <mesh position={[0, -0.08, 0]} receiveShadow>
-        <cylinderGeometry args={[1.1, 1.25, 0.16, 48]} />
-        <meshStandardMaterial color="#4a4752" roughness={0.9} />
-      </mesh>
-      {/* Glowing rune ring */}
-      <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.9, 0.95, 64]} />
-        <meshBasicMaterial color="#e0b04f" transparent opacity={0.6} />
-      </mesh>
-      {/* Ground */}
-      <mesh position={[0, -0.16, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[12, 64]} />
-        <meshStandardMaterial color="#1a1b22" roughness={1} />
-      </mesh>
-    </group>
-  )
-}
 
 /** Soft studio reflections so metal gear reads as metal (no external HDR download). */
 function StudioEnvironment() {
@@ -61,26 +42,31 @@ type StageProps = {
   gear: readonly GearId[]
   /** Latest celebration; `big` adds the victory pose and light pillar. */
   celebration: BurstEvent | null
+  /** Follows the app theme: light = day, dark = night. */
+  time: TimeOfDay
+  /** World grows with promotions. */
+  tier: WorldTier
 }
 
-export function Stage({ model, growth, gear, celebration }: StageProps) {
+export function Stage({ model, growth, gear, celebration, time, tier }: StageProps) {
+  const p = PALETTES[time]
   return (
     <>
       <LoadingOverlay />
       <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 1.0, 3.6], fov: 35 }} gl={{ antialias: true }}>
-        <color attach="background" args={['#0e0f14']} />
-        <fog attach="fog" args={['#0e0f14', 6, 14]} />
+        <color attach="background" args={[p.fog]} />
+        <fog attach="fog" args={[p.fog, 7, 22]} />
 
         <StudioEnvironment />
-        <hemisphereLight args={['#b9c4ff', '#2a2230', 0.6]} />
+        <hemisphereLight args={[p.hemiSky, p.hemiGround, p.hemi]} />
         <directionalLight
           position={[2, 4, 3]}
-          intensity={2.2}
-          color="#ffe2b0"
+          intensity={p.keyIntensity}
+          color={p.key}
           castShadow
           shadow-mapSize={[1024, 1024]}
         />
-        <directionalLight position={[-3, 2, -2]} intensity={1.4} color="#7c5cff" />
+        <directionalLight position={[-3, 2, -2]} intensity={p.rimIntensity} color={p.rim} />
         <pointLight position={[0, 0.3, 1]} intensity={0.6} color="#e0b04f" distance={3} />
 
         <Suspense fallback={null}>
@@ -88,9 +74,8 @@ export function Stage({ model, growth, gear, celebration }: StageProps) {
         </Suspense>
 
         <Burst event={celebration} />
-        <Platform />
+        <World tier={tier} time={time} />
         <ContactShadows position={[0, 0.001, 0]} opacity={0.6} scale={3} blur={2.5} far={2} />
-        <Sparkles count={40} scale={[4, 3, 4]} position={[0, 1.4, 0]} size={2} speed={0.3} color="#e0b04f" />
 
         <OrbitControls
           target={[0, 0.7, 0]}

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { STAT_INFO } from '@shared/game/engine'
 import { GEAR } from '@shared/game/gear'
+import { WORLD_TIERS } from '@shared/game/world'
 import type { LogResult } from '../game/useGame'
 
 /** Big centered "LEVEL UP" banner for level ups, stat ups and gear unlocks. */
@@ -10,8 +11,8 @@ export function LevelUpBanner({ result, onDone }: { result: LogResult; onDone: (
     return () => clearTimeout(id)
   }, [result, onDone])
 
-  const { diff, gear } = result
-  const heading = diff.levelUp ? 'Level up!' : gear.length > 0 ? 'New gear!' : 'Stat up!'
+  const { diff, gear, world } = result
+  const heading = diff.levelUp ? 'Level up!' : world !== null ? 'World upgraded!' : gear.length > 0 ? 'New gear!' : 'Stat up!'
 
   return (
     <button type="button" className="levelup" onClick={onDone} aria-live="polite">
@@ -29,6 +30,13 @@ export function LevelUpBanner({ result, onDone }: { result: LogResult; onDone: (
               {STAT_INFO[s.stat].label} Lv {s.to}
             </span>
           ))}
+        </span>
+      )}
+      {world !== null && (
+        <span className="levelup-gear">
+          <span>
+            {WORLD_TIERS[world].icon} {WORLD_TIERS[world].name}
+          </span>
         </span>
       )}
       {gear.length > 0 && (

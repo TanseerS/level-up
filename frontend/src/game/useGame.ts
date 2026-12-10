@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { computeProfile, diffProfiles, type ProfileDiff } from '@shared/game/engine'
 import { newGear, type GearId } from '@shared/game/gear'
+import { worldTier, type WorldTier } from '@shared/game/world'
 import { combineGrowth, isPersonalRecord, measuredGrowth } from '@shared/game/measurements'
 import { DEFAULT_SETTINGS } from '@shared/game/settings'
 import { sortNewestFirst } from '@shared/game/types'
@@ -16,7 +17,13 @@ import type {
   Settings,
 } from '../data/types'
 
-export type LogResult = { achievement: Achievement; diff: ProfileDiff; gear: GearId[] }
+export type LogResult = {
+  achievement: Achievement
+  diff: ProfileDiff
+  gear: GearId[]
+  /** Set when a promotion upgraded the hero's world. */
+  world: WorldTier | null
+}
 
 const EMPTY: GameData = { achievements: [], quests: [], measurements: [], settings: DEFAULT_SETTINGS }
 
@@ -64,7 +71,13 @@ export function useGame(backend: GameBackend | null, isOwner: boolean) {
       const nextAchievements = sortNewestFirst([...data.achievements, achievement])
       setData((d) => update({ ...d, achievements: sortNewestFirst([...d.achievements, achievement]) }))
       const after = computeProfile(nextAchievements)
-      return { achievement, diff: diffProfiles(before, after), gear: newGear(before, after) }
+      const tier = worldTier(after)
+      return {
+        achievement,
+        diff: diffProfiles(before, after),
+        gear: newGear(before, after),
+        world: tier > worldTier(before) ? tier : null,
+      }
     },
     [data.achievements],
   )

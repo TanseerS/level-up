@@ -4,6 +4,7 @@ import { findModel } from './scene/models'
 import { Stage } from './scene/Stage'
 import type { HeroGrowth } from '@shared/game/engine'
 import { equippedGear, GEAR_IDS, unlockedGear, type GearId } from '@shared/game/gear'
+import { worldTier, type WorldTier } from '@shared/game/world'
 import { HERO_NAME } from './config'
 import { useBackend } from './data/useBackend'
 import type { Achievement, AchievementInput } from './data/types'
@@ -62,6 +63,13 @@ function devModelOverride(): string | null {
   return new URLSearchParams(location.search).get('model')
 }
 
+/** Dev-only: `?world=2` previews a world tier. */
+function devTierOverride(): WorldTier | null {
+  if (!import.meta.env.DEV) return null
+  const raw = new URLSearchParams(location.search).get('world')
+  return raw === null ? null : (Math.max(0, Math.min(3, Number(raw) || 0)) as WorldTier)
+}
+
 function App() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
   const [logOpen, setLogOpen] = useState(false)
@@ -79,6 +87,7 @@ function App() {
   const unlocked = useMemo(() => devGearOverride() ?? unlockedGear(game.profile), [game.profile])
   const equipped = useMemo(() => equippedGear(unlocked), [unlocked])
   const model = findModel(devModelOverride() ?? game.data.settings.heroModel)
+  const tier = devTierOverride() ?? worldTier(game.profile)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -99,7 +108,7 @@ function App() {
   async function handleLog(input: AchievementInput) {
     const result = await game.log(input)
     setLogOpen(false)
-    const big = result.diff.levelUp !== null || result.gear.length > 0
+    const big = result.diff.levelUp !== null || result.gear.length > 0 || result.world !== null
     setCelebration({ id: Date.now(), big })
     if (big || result.diff.statUps.length > 0) setBanner(result)
     if (big) playLevelUp()
@@ -177,8 +186,8 @@ function App() {
 
       <main className="layout">
         <section className="stage" aria-label="Hero">
-          <Stage model={model} growth={growth} gear={equipped} celebration={celebration} />
-          <StageHud profile={game.profile} name={HERO_NAME} />
+          <Stage model={model} growth={growth} gear={equipped} celebration={celebration} time={theme === 'light' ? 'day' : 'night'} tier={tier} />
+          <StageHud profile={game.profile} name={HERO_NAME} tier={tier} />
           {banner && <LevelUpBanner result={banner} onDone={closeBanner} />}
           {canEdit && (
             <button type="button" className="btn primary log-btn" onClick={() => setLogOpen(true)}>
