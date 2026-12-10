@@ -58,6 +58,39 @@ Gear unlocks (best tier per slot is worn):
 
 Titles rise from *Wandering Squire* → Knight Errant → Knight → Commander → … → *Living Legend*.
 
+### Worlds
+
+Promotions upgrade where the hero stands: 🏕️ Wilderness Camp → 🏘️ Village Square (1 promotion) →
+🏰 Castle Courtyard (2) → 👑 Throne Hall (3). The stage follows the app theme: light mode is daytime,
+dark mode is night.
+
+### Quests
+
+Goals with a deadline and a reward size. A quest tracks progress manually (a slider) or from a
+measurement (e.g. *Reach 80 kg* fills as you log weigh-ins). Claiming it before the deadline pays
+**1.5× XP**.
+
+### Body
+
+Log body weight, body fat and bench/squat/deadlift. Once there are two entries of a kind, real
+numbers drive 60% of the hero's physique (lean from weight/fat progress toward your target, muscle
+from lift gains, +50% = fully grown). New lift PRs are celebrated. Numbers are private unless you
+turn on *public measurements* in Settings; visitors still see the resulting physique.
+
+### Streaks, fatigue and badges
+
+- **Weekly streaks** for training, learning, language and any activity. Flames at 2, 4 and 12 weeks.
+- **Stat fatigue** (optional, Settings): an attribute with no XP for 30 days is shown as *rusty*.
+  Cosmetic only, no XP is lost.
+- **16 badges** such as First Steps, Polyglot (3 large language milestones), Iron Will (12-week
+  training streak), Year of Growth (4 levels in a calendar year), Quest Master and Transformation.
+
+### Year in review
+
+`/?review=2026` (or *Badges → Year in review*) opens a shareable summary of the year: levels
+gained, XP, certifications, promotions, best month, longest streak, PRs and badges. It can be
+downloaded as a 1080×1350 image or shared with the Web Share API.
+
 ## Local development
 
 ```bash

@@ -1,3 +1,4 @@
+import type { EarnedBadge } from './badges'
 import type { Category, Size, StatXp, Visibility } from './engine'
 import type { Measurement } from './measurements'
 import type { Quest } from './quests'
@@ -25,6 +26,10 @@ export type Achievement = {
 /** Values the server derives from private data so visitors see the right hero without the raw numbers. */
 export type DerivedView = {
   measuredGrowth: { lean: number | null; muscle: number | null }
+  /** Badges earned from the full history, including private measurements. */
+  badges: EarnedBadge[]
+  /** 0–1 progress per quest id (measurement-tracked quests can't be computed without the numbers). */
+  questProgress: Record<string, number>
 }
 
 /** Everything the app needs to render the hero. */

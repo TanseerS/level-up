@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { computeProfile, diffProfiles, type ProfileDiff } from '@shared/game/engine'
 import { newGear, type GearId } from '@shared/game/gear'
 import { worldTier, type WorldTier } from '@shared/game/world'
+import { computeBadges, newBadges, type BadgeId } from '@shared/game/badges'
+import { questProgress } from '@shared/game/quests'
+import { computeStreaks, rustyStats } from '@shared/game/streaks'
 import { combineGrowth, isPersonalRecord, measuredGrowth } from '@shared/game/measurements'
 import { DEFAULT_SETTINGS } from '@shared/game/settings'
 import { sortNewestFirst } from '@shared/game/types'
@@ -16,6 +19,7 @@ import type {
   QuestInput,
   Settings,
 } from '../data/types'
+import { localToday } from '../data/types'
 
 export type LogResult = {
   achievement: Achievement
@@ -23,6 +27,8 @@ export type LogResult = {
   gear: GearId[]
   /** Set when a promotion upgraded the hero's world. */
   world: WorldTier | null
+  /** Badges earned by this achievement. */
+  badges: BadgeId[]
 }
 
 const EMPTY: GameData = { achievements: [], quests: [], measurements: [], settings: DEFAULT_SETTINGS }
@@ -59,6 +65,18 @@ export function useGame(backend: GameBackend | null, isOwner: boolean) {
     return combineGrowth(profile.growth, measured)
   }, [profile, data.derived, data.measurements, data.settings])
 
+  const badges = useMemo(() => data.derived?.badges ?? computeBadges(data), [data])
+  const streaks = useMemo(() => computeStreaks(data.achievements, localToday()), [data.achievements])
+  const rusty = useMemo(
+    () => (data.settings.fatigueEnabled ? rustyStats(data.achievements, localToday()) : []),
+    [data.achievements, data.settings.fatigueEnabled],
+  )
+  /** 0–1 progress per quest (server-derived for visitors, who can't see private numbers). */
+  const progressOf = useCallback(
+    (q: Quest) => data.derived?.questProgress[q.id] ?? questProgress(q, data.measurements),
+    [data.derived, data.measurements],
+  )
+
   const require = () => {
     if (!backend) throw new Error('Backend not ready')
     return backend
@@ -68,18 +86,19 @@ export function useGame(backend: GameBackend | null, isOwner: boolean) {
   const withAchievement = useCallback(
     (achievement: Achievement, update: (d: GameData) => GameData = (d) => d): LogResult => {
       const before = computeProfile(data.achievements)
-      const nextAchievements = sortNewestFirst([...data.achievements, achievement])
+      const nextData = update({ ...data, achievements: sortNewestFirst([...data.achievements, achievement]) })
       setData((d) => update({ ...d, achievements: sortNewestFirst([...d.achievements, achievement]) }))
-      const after = computeProfile(nextAchievements)
+      const after = computeProfile(nextData.achievements)
       const tier = worldTier(after)
       return {
         achievement,
         diff: diffProfiles(before, after),
         gear: newGear(before, after),
         world: tier > worldTier(before) ? tier : null,
+        badges: newBadges(computeBadges(data), computeBadges(nextData)),
       }
     },
-    [data.achievements],
+    [data],
   )
 
   const log = useCallback(
@@ -107,14 +126,14 @@ export function useGame(backend: GameBackend | null, isOwner: boolean) {
   )
 
   const addMeasurement = useCallback(
-    async (input: MeasurementInput): Promise<{ measurement: Measurement; pr: boolean }> => {
+    async (input: MeasurementInput): Promise<{ measurement: Measurement; pr: boolean; badges: BadgeId[] }> => {
       const m = await require().addMeasurement(input)
       const all = [...data.measurements, m]
       setData((d) => ({ ...d, measurements: [...d.measurements, m] }))
-      return { measurement: m, pr: isPersonalRecord(all, m) }
+      return { measurement: m, pr: isPersonalRecord(all, m), badges: newBadges(computeBadges(data), computeBadges({ ...data, measurements: all })) }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [backend, data.measurements],
+    [backend, data],
   )
 
   const removeMeasurement = useCallback(
@@ -178,6 +197,10 @@ export function useGame(backend: GameBackend | null, isOwner: boolean) {
     achievements: data.achievements,
     profile,
     growth,
+    badges,
+    streaks,
+    rusty,
+    progressOf,
     loading,
     error,
     reload,

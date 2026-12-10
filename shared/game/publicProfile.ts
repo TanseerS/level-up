@@ -1,4 +1,6 @@
+import { computeBadges } from './badges'
 import { measuredGrowth } from './measurements'
+import { questProgress } from './quests'
 import type { GameData } from './types'
 
 /**
@@ -27,6 +29,8 @@ export function toPublicProfile(data: GameData): GameData {
     settings: settings.publicMeasurements ? settings : { ...settings, targetWeightKg: null, targetBodyFat: null },
     derived: {
       measuredGrowth: measuredGrowth(data.measurements, settings),
+      badges: computeBadges(data),
+      questProgress: Object.fromEntries(data.quests.map((q) => [q.id, questProgress(q, data.measurements)])),
     },
   }
 }
